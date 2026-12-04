@@ -186,11 +186,15 @@ async function loadLeetify(){
  if(!data)return;
  leetifyController?.abort();leetifyController=new AbortController();const token=++leetifyGeneration,name=data.nickname;
  leetifyMatches=[];leetifyState='loading';render();
+ const matchIds=[...new Set(data.matches.map(row=>row.matchId).filter(id=>typeof id==='string'&&/^1-[0-9a-f-]{36}$/i.test(id)))];
  try{
-  const response=await fetch('/api/leetify-matches?nickname='+encodeURIComponent(name),{signal:leetifyController.signal,cache:'no-store'});
-  const payload=await response.json();if(token!==leetifyGeneration||data.nickname!==name)return;
-  if(!response.ok||!Array.isArray(payload.matches))throw Error('Leetify unavailable');
-  leetifyMatches=payload.matches;leetifyState='ready';
+  for(let i=0;i<matchIds.length;i+=10){
+   const response=await fetch('/api/leetify-matches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:name,matchIds:matchIds.slice(i,i+10)}),signal:leetifyController.signal,cache:'no-store'});
+   const payload=await response.json();if(token!==leetifyGeneration||data.nickname!==name)return;
+   if(!response.ok||!Array.isArray(payload.matches))throw Error(payload.error||'Leetify unavailable');
+   leetifyMatches.push(...payload.matches);render();
+  }
+  leetifyState='ready';
  }catch(error){if(token!==leetifyGeneration||error.name==='AbortError')return;leetifyState='error';}
  if(token===leetifyGeneration)render();
 }
